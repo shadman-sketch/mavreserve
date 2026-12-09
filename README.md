@@ -2,6 +2,8 @@
 
 **INSY 4325-004 · Group 4 · Farhan Munir and Shadman Rahman**
 
+**Online:** [github.com/shadman-sketch/mavreserve](https://github.com/shadman-sketch/mavreserve) · **Latest release:** [v1.0.0](https://github.com/shadman-sketch/mavreserve/releases/tag/v1.0.0)
+
 MavReserve is a desktop app for booking University Center rooms at UTA. A student organization officer searches for a free room, requests it with the event's setup and AV needs, and a facility coordinator approves or denies it. The system blocks double bookings and turns each approved booking into a printable work order for the setup crew.
 
 It is written in **Java with JavaFX**, and stores its data in an embedded **Apache Derby** SQL database (12 tables). The database is included in the project, so there is no database server to install.
