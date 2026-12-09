@@ -1,0 +1,85 @@
+MavReserve automated test results
+Run: 2026-12-09 03:54 CST with ./run-tests.sh --ui
+Environment: openjdk version "21.0.12.1" 2026-08-18; JavaFX 11.0.11; Apache Derby 10.14.2.0; Linux (Ubuntu 24.04) on a virtual display
+
+== Business-rule checks
+ok  wrong password rejected
+ok  unknown email rejected
+ok  officer signs in (email trimmed, case-insensitive)
+ok  student account exists
+ok  search returns all 6 rooms
+ok  ballroom booked 10-12: Conflicts with Homecoming Committee Setup (7:00 AM ? 2:00 PM)
+ok  San Saba too small for 50
+ok  Guadalupe available
+ok  ballroom shows 3 bookings that day
+ok  ballroom free 9-10 PM (back-to-back with 6-9 PM)
+ok  search rejects end before start  -> Pick a date, and an end time after the start time.
+ok  coordinator cannot submit a request  -> Your role (Facility coordinator) cannot do this.
+ok  attendance over capacity rejected  -> Guadalupe Room 200 holds up to 90 people.
+ok  lead time enforced  -> Guadalupe Room 200 needs 1 day(s) of notice.
+ok  submit into approved booking blocked  -> That room was just booked for this time. Search again.
+ok  Eid Dinner submitted: RSV-2026-0005
+ok  crew estimate 2+1 = 3
+ok  coordinator notified
+ok  queue lists pending first
+ok  hackathon flagged as conflict
+ok  Eid Dinner not flagged
+ok  officer sees only own reservations
+ok  officer cannot open someone else's request  -> That is not your reservation.
+ok  officer cannot approve  -> Your role (Org officer) cannot do this.
+ok  approve into ballroom blocked (double booking)  -> Rio Grande Ballroom is already approved for Homecoming Committee Setup (7:00 AM ? 2:00 PM). Pick an alternate room.
+ok  alternates for 110 people: [Palo Duro Lounge (capacity 120)]
+ok  approve into too-small room blocked  -> San Saba Room is too small for 110 people.
+ok  deny needs a reason  -> A denial needs a written reason.
+ok  hackathon approved into Palo Duro
+ok  cannot decide twice  -> This request has already been decided.
+ok  work order generated
+ok  officer cannot open work order  -> Your role (Org officer) cannot do this.
+ok  no work order for pending request  -> No work order yet: the request is not approved.
+ok  officer notified of approval
+ok  deny stores reason
+ok  cannot cancel a denied request  -> This reservation is already closed.
+ok  officer cancels approved request
+ok  cancelled booking leaves the calendar
+ok  status counts {PENDING=0, APPROVED=3, DENIED=1, CANCELLED=1}
+ok  turnaround OptionalDouble[39.2]
+ok  ballroom 10 h booked
+ok  data survives restart
+ok  reset restores demo data
+
+ALL 43 CHECKS PASSED
+== Screen walkthrough (screenshots go to build/ui-tour/)
+shot 01-login
+ok  bad password shows error
+shot 01b-login-error
+ok  search ran on open
+ok  ballroom shows conflict reason
+shot 02-find-room
+shot 03-request-form
+ok  over-capacity error on form
+ok  request submitted
+shot 04-submitted
+ok  my reservations lists the new request
+shot 05-my-reservations
+ok  queue flags conflict
+shot 06-queue
+ok  review shows conflict
+shot 07-review-conflict
+ok  double booking blocked
+shot 08-approve-blocked
+shot 08b-alternate-chosen
+ok  back on queue after approve
+shot 09-queue-after
+ok  calendar
+shot 10-calendar
+ok  work order carries officer's setup
+shot 11-work-order
+ok  reports
+shot 12-reports
+ok  officer notified
+shot 13-officer-notified
+shot 14-admin-reports
+shot 15-admin-all
+ok  student sees calendar
+shot 16-student
+TOUR OK

@@ -136,7 +136,10 @@ The layers match our architecture diagram: screens call services, services work 
 MavReserve/
 ├── README.md                     this file
 ├── docs/screenshots/             screenshots used in this README
+├── docs/diagrams/                class diagram and database diagram
+├── tests/                        automated tests and their saved results
 ├── run.sh / run.bat              build and run (macOS/Linux, Windows)
+├── run-tests.sh / run-tests.bat  run the automated tests
 ├── pom.xml                       optional Maven build
 ├── lib/derby-10.14.2.0.jar       embedded SQL database (Apache License 2.0)
 └── src/main/
@@ -172,6 +175,12 @@ MavReserve/
         └── mavreserve.css        JavaFX styling
 ```
 
+### Class diagram
+
+Five service classes hold the rules; eleven entity classes hold the data. Role and Status are enumerations.
+
+![Class diagram](docs/diagrams/class_diagram.png)
+
 ### The conflict rule
 
 Two bookings overlap when each one starts before the other ends:
@@ -193,9 +202,24 @@ It lives in one method, `ConflictChecker.checkConflict`. Room search, request su
 - **Reset:** delete the `data/` folder, click **Reset demo data** on the sign-in screen, or run with `--reset`.
 - Passwords are stored only as salted PBKDF2-SHA256 hashes.
 
+![Database diagram: 12 tables](docs/diagrams/database_diagram.png)
+
 ---
 
-## 7. Troubleshooting
+## 7. Tests
+
+Two automated test programs are in `tests/`. They use their own data folders under `build/`, so they never touch your demo data.
+
+| Test | What it checks | Run it |
+|---|---|---|
+| `tests/ServiceTest.java` | 43 business-rule checks: sign-in and roles, room search, the conflict rule (including back-to-back bookings), capacity and lead-time limits, the double-booking block, alternate rooms, approve, deny, cancel, notifications, work orders, reports, and data surviving a restart and a reset | `./run-tests.sh` or `run-tests.bat` |
+| `tests/edu/uta/mavreserve/ui/UiTour.java` | Opens the real JavaFX window and clicks through the whole demo (officer request, coordinator conflict resolution, calendar, work order, reports, admin and student views), checking what each screen shows and saving a screenshot of each to `build/ui-tour/` | `./run-tests.sh --ui` or `run-tests.bat --ui` |
+
+The output of the last full run is saved in [`tests/results/test-results.txt`](tests/results/test-results.txt): all 43 checks passed and the walkthrough completed.
+
+---
+
+## 8. Troubleshooting
 
 | Problem | Fix |
 |---|---|
