@@ -98,7 +98,7 @@ final class RequestFormView extends VBox {
         mine.setOnAction(e -> app.open("My reservations"));
         app.show(Ui.page("Request submitted", null, Ui.card(
             Ui.ok("Reference " + r.ref() + " \u2014 waiting for a facility coordinator."),
-            Ui.muted("Submitted \u2192 Coordinator review \u2192 Approved \u2192 Work order sent to the setup crew"),
+            Ui.muted("Submitted \u2192 Coordinator review \u2192 Approved \u2192 Printable work order for the coordinator"),
             mine)));
     }
 }

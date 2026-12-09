@@ -66,7 +66,7 @@ public class UiTour extends Application {
             shot("01-login");
             type("password", "nope"); click("signIn"); expect("Wrong email or password", "bad password shows error"); shot("01b-login-error");
             login("officer@mavreserve.test");
-            expect("Rio Grande Ballroom", "search ran on open"); expect("Conflicts with Homecoming Committee Setup (7:00 AM", "ballroom shows conflict reason");
+            expect("Rio Grande Ballroom", "search ran on open"); expect("Approved for Homecoming Committee Setup (7:00 AM", "ballroom shows approved booking");
             shot("02-find-room");
             int guadalupe = shell.reservations.rooms().stream().filter(r -> r.getName().startsWith("Guadalupe")).findFirst().get().getId();
             click("request-" + guadalupe);
@@ -74,7 +74,7 @@ public class UiTour extends Application {
             type("attendance", "80"); type("furniture", "10 round tables, 80 chairs"); type("av", "Projector, 2 microphones"); type("catering", "Maverick Catering");
             shot("03-request-form");
             type("attendance", "500"); click("submit"); expect("holds up to 90 people", "over-capacity error on form"); type("attendance", "80");
-            click("submit"); expect("waiting for a facility coordinator", "request submitted"); shot("04-submitted");
+            click("submit"); expect("waiting for a facility coordinator", "request submitted"); expect("Printable work order for the coordinator", "workflow line names the printable work order"); shot("04-submitted");
             click("seeMine"); expect("Eid Dinner", "my reservations lists the new request"); shot("05-my-reservations");
             click("signOut"); login("coordinator@mavreserve.test");
             expect("Conflict", "queue flags conflict"); shot("06-queue");
@@ -90,7 +90,7 @@ public class UiTour extends Application {
             shot("09-queue-after");
             nav("Master calendar"); expect("Palo Duro Lounge", "calendar"); shot("10-calendar");
             nav("Request queue"); click("workOrder-" + eid); expect("Maverick Catering", "work order carries officer's setup"); shot("11-work-order");
-            nav("Reports"); expect("Avg. approval turnaround", "reports"); shot("12-reports");
+            nav("Reports"); expect("Avg. decision turnaround", "reports"); shot("12-reports");
             click("signOut"); login("officer@mavreserve.test"); nav("My reservations"); expect("approved for Guadalupe Room 200", "officer notified"); shot("13-officer-notified");
             click("signOut"); login("admin@mavreserve.test"); shot("14-admin-reports"); nav("All reservations"); shot("15-admin-all");
             click("signOut"); login("student@mavreserve.test"); expect("Master calendar", "student sees calendar"); shot("16-student");

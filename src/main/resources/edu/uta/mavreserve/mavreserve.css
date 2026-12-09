@@ -109,7 +109,7 @@
 }
 .available, .approved { -fx-background-color: #e2f4e8; -fx-text-fill: #1b7a43; }
 .booked, .denied, .closed, .too_small, .conflict { -fx-background-color: #fbe5e3; -fx-text-fill: #b3261e; }
-.pending { -fx-background-color: #fff1d6; -fx-text-fill: #8a5a00; }
+.pending, .requested { -fx-background-color: #fff1d6; -fx-text-fill: #8a5a00; }
 .cancelled { -fx-background-color: #e8ebf0; -fx-text-fill: #586273; }
 
 .msg-error, .msg-ok, .msg-warn {

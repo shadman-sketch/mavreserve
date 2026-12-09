@@ -2,9 +2,11 @@
 
 **INSY 4325-004 · Group 4 · Farhan Munir and Shadman Rahman**
 
-**Online:** [github.com/shadman-sketch/mavreserve](https://github.com/shadman-sketch/mavreserve) · **Latest release:** [v1.1.0](https://github.com/shadman-sketch/mavreserve/releases/latest)
+**Online:** [github.com/shadman-sketch/mavreserve](https://github.com/shadman-sketch/mavreserve) · **Submitted version:** [v1.2.0](https://github.com/shadman-sketch/mavreserve/releases/tag/v1.2.0) ([source at v1.2.0](https://github.com/shadman-sketch/mavreserve/tree/v1.2.0))
 
-MavReserve is a desktop app for booking University Center rooms at UTA. A student organization officer searches for a free room, requests it with the event's setup and AV needs, and a facility coordinator approves or denies it. The system blocks double bookings and turns each approved booking into a printable work order for the setup crew.
+The GitHub link provides the source code and setup instructions. The desktop app runs locally with a compatible JDK and JavaFX setup.
+
+MavReserve is a desktop app for booking University Center rooms at UTA. A student organization officer searches for a free room, requests it with the event's setup and AV needs, and a facility coordinator approves or denies it. The system blocks double bookings and closed rooms, and each approval generates a printable work order for the coordinator to hand to the setup crew.
 
 It is written in **Java with JavaFX**, and stores its data in an embedded **Apache Derby** SQL database (12 tables). The database is included in the project, so there is no database server to install.
 
@@ -34,12 +36,14 @@ It is written in **Java with JavaFX**, and stores its data in an embedded **Apac
 | Software | Version | Where to get it | Notes |
 |---|---|---|---|
 | Java JDK | 17 or newer (21 recommended) | <https://adoptium.net> | Check with `java -version` and `javac -version` |
-| JavaFX SDK | 21 (any 21.0.x) | <https://gluonhq.com/products/javafx/> | Choose **SDK**, your OS and chip. On an Apple Silicon Mac choose **aarch64**; on an Intel Mac or Windows PC choose **x64** |
+| JavaFX SDK | 11 or newer; 21 (LTS) recommended | <https://gluonhq.com/products/javafx/> | Choose **SDK**, your OS and chip. On an Apple Silicon Mac choose **aarch64**; on an Intel Mac or Windows PC choose **x64** |
 | Apache Derby | 10.14.2.0 | Already included: `lib/derby-10.14.2.0.jar` | Nothing to install |
+
+**Tested setup:** the recorded test run ([`tests/results/test-results.txt`](tests/results/test-results.txt)) used OpenJDK 21 with JavaFX 11.0.11 on Linux. The code only uses JavaFX APIs that exist in 11, and JavaFX 21 is the current long-term release, so it is the recommended download, but no run with JavaFX 21, macOS or Windows has been recorded yet.
 
 Unzip the JavaFX SDK somewhere easy, such as your home folder or Downloads. The run scripts look in those places automatically.
 
-No internet connection, account or server is needed to run the app.
+Once the JDK and JavaFX SDK are installed, no internet connection, account or server is needed to run the app.
 
 ---
 
@@ -155,9 +159,9 @@ MavReserve/
     │   │   ├── MyReservationsView.java   officer's reservations, notifications, cancel (FR12, FR13)
     │   │   ├── RequestQueueView.java     coordinator queue with conflict flags (FR15)
     │   │   ├── ReviewView.java       resolve a conflict, approve or deny (FR11, FR16, FR17)
-    │   │   ├── WorkOrderView.java    printable crew sheet (FR18)
+    │   │   ├── WorkOrderView.java    printable work order (FR18)
     │   │   ├── MasterCalendarView.java   every room, one day, exact times (FR8)
-    │   │   ├── ReportsView.java      counts, turnaround, utilization chart (FR22)
+    │   │   ├── ReportsView.java      counts, decision turnaround, utilization chart (FR22)
     │   │   └── Ui.java               shared styling helpers
     │   ├── service/              service layer: the business rules
     │   │   ├── AuthService.java          sign-in, PBKDF2 password hashing, role checks (FR1-FR5)
@@ -189,7 +193,14 @@ Two bookings overlap when each one starts before the other ends:
 existing.start_time < new.end_time  AND  existing.end_time > new.start_time
 ```
 
-It lives in one method, `ConflictChecker.checkConflict`. Room search, request submission, the queue's conflict flag and approval all use it, so a booking that ends at 2:00 PM and one that starts at 2:00 PM do not conflict. Approval never places a request on top of an approved booking.
+It lives in one method, `ConflictChecker.checkConflict`. Room search, request submission, the queue's conflict flag, approval and the alternate-room list all use it, so a booking that ends at 2:00 PM and one that starts at 2:00 PM do not conflict.
+
+### Booking policy
+
+- **Only an approved booking holds a room.** Search shows the room as **Booked**, and submission and approval are refused.
+- **A pending request does not hold the room.** Search shows the room as **Requested** and still lets another officer request it. Competing requests are both flagged in the coordinator's queue, and the coordinator approves one; the other can then only be moved to an alternate room or denied.
+- **A closed room is never booked.** Closures are checked at search, at submission and again at approval, so a room that closes after a request is filed cannot be approved. Closed rooms are never offered as alternates.
+- **Decision notes** (approval notes and denial reasons) are limited to 400 characters so the notification that quotes them always fits.
 
 ---
 
@@ -199,7 +210,7 @@ It lives in one method, `ConflictChecker.checkConflict`. Room search, request su
 - **Where the data is:** a `data/` folder created next to where the app is started (`data/mavreserve-db/`, plus Derby's log `data/derby.log`).
 - **Schema:** `src/main/resources/edu/uta/mavreserve/schema.sql`. The app runs it once, on the first start, then loads the demo data.
 - **Tables (12):** organizations, users, rooms, equipment, room_equipment, room_closures, reservations, setup_requests, work_orders, notifications, events, rsvps.
-- **Reset:** delete the `data/` folder, click **Reset demo data** on the sign-in screen, or run with `--reset`.
+- **Reset:** delete the `data/` folder, click **Reset demo data (demo build only)** on the sign-in screen, or run with `--reset`. Reset is a demo control for graders, not a booking action, so it sits outside the role checks; a production build would remove it.
 - Passwords are stored only as salted PBKDF2-SHA256 hashes.
 
 ![Database diagram: 12 tables](docs/diagrams/database_diagram.png)
@@ -212,10 +223,10 @@ Two automated test programs are in `tests/`. They use their own data folders und
 
 | Test | What it checks | Run it |
 |---|---|---|
-| `tests/ServiceTest.java` | 43 business-rule checks: sign-in and roles, room search, the conflict rule (including back-to-back bookings), capacity and lead-time limits, the double-booking block, alternate rooms, approve, deny, cancel, notifications, work orders, reports, and data surviving a restart and a reset | `./run-tests.sh` or `run-tests.bat` |
+| `tests/ServiceTest.java` | 55 business-rule checks: sign-in and roles, room search, the conflict rule (including back-to-back bookings), capacity and lead-time limits, the double-booking block, the booking policy for competing pending requests, rooms that close after a request is filed, alternate rooms, approve, deny, the 400-character note limit, cancel, notifications, work orders, reports, and data surviving a restart and a reset | `./run-tests.sh` or `run-tests.bat` |
 | `tests/edu/uta/mavreserve/ui/UiTour.java` | Opens the real JavaFX window and clicks through the whole demo (officer request, coordinator conflict resolution, calendar, work order, reports, admin and student views), checking what each screen shows and saving a screenshot of each to `build/ui-tour/` | `./run-tests.sh --ui` or `run-tests.bat --ui` |
 
-The output of the last full run is saved in [`tests/results/test-results.txt`](tests/results/test-results.txt): all 43 checks passed and the walkthrough completed.
+The output of the last full run is saved in [`tests/results/test-results.txt`](tests/results/test-results.txt): all 55 checks passed and the walkthrough completed (OpenJDK 21, JavaFX 11.0.11, Linux, virtual display). To record a run on your own machine: `./run-tests.sh --ui 2>&1 | tee my-test-run.txt`.
 
 ---
 

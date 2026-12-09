@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,7 +33,10 @@ public class ReservationService {
 
     /** Why a room can or cannot be booked for a window. */
     public enum Availability {
-        AVAILABLE("Available"), BOOKED("Booked"), CLOSED("Closed"), TOO_SMALL("Too small");
+        AVAILABLE("Available"), REQUESTED("Requested"), BOOKED("Booked"), CLOSED("Closed"), TOO_SMALL("Too small");
+
+        /** True when an officer may still submit a request for the room. */
+        public boolean requestable() { return this == AVAILABLE || this == REQUESTED; }
 
         private final String label;
         Availability(String label) { this.label = label; }
@@ -108,7 +112,11 @@ public class ReservationService {
             .orElseThrow(() -> new ServiceException("That room does not exist."));
     }
 
-    /** FR6, FR7: every room for a window, with the reason it is unavailable. */
+    /**
+     * FR6, FR7: every room for a window, with the reason it is unavailable.
+     * Booking policy: only an approved booking holds a room. A pending request does not;
+     * it competes with any other request for the same time, and the coordinator approves one.
+     */
     public List<RoomResult> search(LocalDate date, LocalTime from, LocalTime to, int minCapacity) {
         if (date == null || from == null || to == null || !to.isAfter(from)) {
             throw new ServiceException("Pick a date, and an end time after the start time.");
@@ -119,7 +127,9 @@ public class ReservationService {
         List<RoomResult> out = new ArrayList<>();
         for (Room room : rooms()) {
             List<Reservation> day = dayBookings(room.getId(), date);
-            List<Reservation> clash = conflicts.checkConflict(room.getId(), start, end, ConflictChecker.HELD, null);
+            List<Reservation> clash = conflicts.checkConflict(room.getId(), start, end, ConflictChecker.HOLDS_ROOM, null);
+            List<Reservation> competing = conflicts.checkConflict(room.getId(), start, end,
+                EnumSet.of(Status.PENDING), null);
             Optional<RoomClosure> closed = conflicts.closure(room.getId(), start, end);
             if (closed.isPresent()) {
                 out.add(new RoomResult(room, Availability.CLOSED, "Closed: " + closed.get().getReason(), day));
@@ -127,8 +137,12 @@ public class ReservationService {
                 out.add(new RoomResult(room, Availability.TOO_SMALL, "Below your " + need + "-person minimum", day));
             } else if (!clash.isEmpty()) {
                 Reservation c = clash.get(0);
-                out.add(new RoomResult(room, Availability.BOOKED, "Conflicts with " + c.getEventTitle() + " ("
+                out.add(new RoomResult(room, Availability.BOOKED, "Approved for " + c.getEventTitle() + " ("
                     + Fmt.range(c.getStart(), c.getEnd()) + ")", day));
+            } else if (!competing.isEmpty()) {
+                Reservation c = competing.get(0);
+                out.add(new RoomResult(room, Availability.REQUESTED, "Also requested: " + c.getEventTitle() + " ("
+                    + Fmt.range(c.getStart(), c.getEnd()) + "), pending. The coordinator approves one.", day));
             } else {
                 out.add(new RoomResult(room, Availability.AVAILABLE, "", day));
             }
@@ -171,8 +185,15 @@ public class ReservationService {
         if (f.start.toLocalDate().isBefore(earliest)) {
             throw new ServiceException(room.getName() + " needs " + room.getLeadTimeDays() + " day(s) of notice.");
         }
-        // Re-check on submit: the room may have been approved for someone else since the search.
-        if (!conflicts.checkConflict(room.getId(), f.start, f.end, ConflictChecker.APPROVED_ONLY, null).isEmpty()) {
+        if (title.length() > 120) {
+            throw new ServiceException("Keep the event title to 120 characters.");
+        }
+        // Re-check on submit: the room may have closed, or been approved for someone else, since the search.
+        Optional<RoomClosure> closed = conflicts.closure(room.getId(), f.start, f.end);
+        if (closed.isPresent()) {
+            throw new ServiceException(room.getName() + " is closed then: " + closed.get().getReason() + ".");
+        }
+        if (!conflicts.checkConflict(room.getId(), f.start, f.end, ConflictChecker.HOLDS_ROOM, null).isEmpty()) {
             throw new ServiceException("That room was just booked for this time. Search again.");
         }
 
@@ -254,7 +275,8 @@ public class ReservationService {
 
     /**
      * FR16, FR18: approve, optionally into another room. This is the rule that ends
-     * double bookings: a request is never approved on top of an approved booking.
+     * double bookings: a request is never approved on top of an approved booking or into
+     * a room that is closed for that time. Approval creates a printable work order.
      */
     public Reservation approve(User actor, int reservationId, Integer roomId, String note) {
         AuthService.requireRole(actor, Role.COORDINATOR);
@@ -263,8 +285,14 @@ public class ReservationService {
         if (room.getCapacity() < r.getAttendance()) {
             throw new ServiceException(room.getName() + " is too small for " + r.getAttendance() + " people.");
         }
+        Optional<RoomClosure> closed = conflicts.closure(room.getId(), r.getStart(), r.getEnd());
+        if (closed.isPresent()) {
+            throw new ServiceException(room.getName() + " is closed then (" + closed.get().getReason()
+                + "). Pick an alternate room.");
+        }
+        String approvalNote = checkNote(note);
         List<Reservation> clash = conflicts.checkConflict(room.getId(), r.getStart(), r.getEnd(),
-            ConflictChecker.APPROVED_ONLY, r.getId());
+            ConflictChecker.HOLDS_ROOM, r.getId());
         if (!clash.isEmpty()) {
             Reservation c = clash.get(0);
             throw new ServiceException(room.getName() + " is already approved for " + c.getEventTitle() + " ("
@@ -274,7 +302,7 @@ public class ReservationService {
             LocalDateTime now = LocalDateTime.now().withNano(0);
             Database.update("UPDATE reservations SET status = 'approved', room_id = ?, decided_at = ?,"
                 + " decision_note = ? WHERE reservation_id = ?", room.getId(), Database.ts(now),
-                trimOrNull(note), reservationId);
+                approvalNote, reservationId);
             Database.add("INSERT INTO work_orders (reservation_id, generated_at) VALUES (?,?)",
                 reservationId, Database.ts(now));
             notifications.notify(r.getRequesterId(), "approved", r.ref() + " approved for " + room.getName() + ".");
@@ -290,6 +318,7 @@ public class ReservationService {
         if (reason.isEmpty()) {
             throw new ServiceException("A denial needs a written reason.");
         }
+        checkNote(reason);
         Database.inTransaction(() -> {
             Database.update("UPDATE reservations SET status = 'denied', decided_at = ?, decision_note = ?"
                 + " WHERE reservation_id = ?", Database.ts(LocalDateTime.now().withNano(0)), reason, reservationId);
@@ -298,7 +327,7 @@ public class ReservationService {
         return find(reservationId);
     }
 
-    /** FR18: the crew sheet, built from what the requester typed. */
+    /** FR18: the printable work order, built from what the requester typed. */
     public WorkOrder workOrder(User actor, int reservationId) {
         AuthService.requireRole(actor, Role.COORDINATOR, Role.ADMIN);
         return Database.query("SELECT * FROM work_orders WHERE reservation_id = ?",
@@ -350,6 +379,17 @@ public class ReservationService {
         r.setRequesterName(rs.getString("requester_name"));
         r.setOrgName(rs.getString("org_name"));
         return r;
+    }
+
+    /** Longest decision note; leaves room for the notification text around it (both columns hold 500). */
+    public static final int MAX_NOTE = 400;
+
+    private static String checkNote(String note) {
+        String n = trimOrNull(note);
+        if (n != null && n.length() > MAX_NOTE) {
+            throw new ServiceException("Keep the note to " + MAX_NOTE + " characters (it is " + n.length() + ").");
+        }
+        return n;
     }
 
     private static String trimOrNull(String s) {

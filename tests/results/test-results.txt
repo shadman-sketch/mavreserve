@@ -1,6 +1,7 @@
 MavReserve automated test results
-Run: 2026-12-09 03:54 CST with ./run-tests.sh --ui
-Environment: openjdk version "21.0.12.1" 2026-08-18; JavaFX 11.0.11; Apache Derby 10.14.2.0; Linux (Ubuntu 24.04) on a virtual display
+Run: 2026-12-09 04:14 CST with ./run-tests.sh --ui (under xvfb-run, a virtual display)
+Environment: openjdk version "21.0.12.1" 2026-08-18; JavaFX 11.0.11 (Ubuntu openjfx package); Apache Derby 10.14.2.0; Linux (Ubuntu 24.04)
+Not covered by this run: JavaFX 21, macOS, Windows (run.bat / run-tests.bat), physical printing.
 
 == Business-rule checks
 ok  wrong password rejected
@@ -8,7 +9,7 @@ ok  unknown email rejected
 ok  officer signs in (email trimmed, case-insensitive)
 ok  student account exists
 ok  search returns all 6 rooms
-ok  ballroom booked 10-12: Conflicts with Homecoming Committee Setup (7:00 AM ? 2:00 PM)
+ok  ballroom booked 10-12: Approved for Homecoming Committee Setup (7:00 AM ? 2:00 PM)
 ok  San Saba too small for 50
 ok  Guadalupe available
 ok  ballroom shows 3 bookings that day
@@ -36,28 +37,41 @@ ok  cannot decide twice  -> This request has already been decided.
 ok  work order generated
 ok  officer cannot open work order  -> Your role (Org officer) cannot do this.
 ok  no work order for pending request  -> No work order yet: the request is not approved.
+ok  pending overlap shows as Requested and can still be requested: Also requested: Eid Dinner (10:00 AM ? 12:00 PM), pending. The coordinator approves one.
+ok  competing request accepted while Eid Dinner is pending
+ok  both competing requests flagged in the queue
+ok  approval blocked when the room closed after the request was filed  -> Guadalupe Room 200 is closed then (Carpet cleaning). Pick an alternate room.
+ok  search shows the closed room as Closed
+ok  submit into a closed room blocked  -> Guadalupe Room 200 is closed then: Carpet cleaning.
+ok  closed room dropped from the alternates (San Saba Room)
+ok  approval note over 400 characters rejected  -> Keep the note to 400 characters (it is 401).
 ok  officer notified of approval
-ok  deny stores reason
+ok  competing request cannot be approved on top of Eid Dinner  -> Guadalupe Room 200 is already approved for Eid Dinner (10:00 AM ? 12:00 PM). Pick an alternate room.
+ok  denial reason over 400 characters rejected (nothing saved)  -> Keep the note to 400 characters (it is 401).
+ok  rejected denial left the request pending
+ok  deny stores a full 400-character reason
+ok  officer notified with the full reason
 ok  cannot cancel a denied request  -> This reservation is already closed.
 ok  officer cancels approved request
 ok  cancelled booking leaves the calendar
-ok  status counts {PENDING=0, APPROVED=3, DENIED=1, CANCELLED=1}
+ok  status counts {PENDING=1, APPROVED=3, DENIED=1, CANCELLED=1}
 ok  turnaround OptionalDouble[39.2]
 ok  ballroom 10 h booked
 ok  data survives restart
 ok  reset restores demo data
 
-ALL 43 CHECKS PASSED
+ALL 55 CHECKS PASSED
 == Screen walkthrough (screenshots go to build/ui-tour/)
 shot 01-login
 ok  bad password shows error
 shot 01b-login-error
 ok  search ran on open
-ok  ballroom shows conflict reason
+ok  ballroom shows approved booking
 shot 02-find-room
 shot 03-request-form
 ok  over-capacity error on form
 ok  request submitted
+ok  workflow line names the printable work order
 shot 04-submitted
 ok  my reservations lists the new request
 shot 05-my-reservations

@@ -28,7 +28,7 @@ final class ReportsView extends VBox {
         for (Status s : Status.values()) {
             tiles.getChildren().add(tile(s.label(), String.valueOf(counts.get(s))));
         }
-        tiles.getChildren().add(tile("Avg. approval turnaround",
+        tiles.getChildren().add(tile("Avg. decision turnaround",
             turnaround.isPresent() ? String.format("%.1f h", turnaround.getAsDouble()) : "\u2014"));
 
         TableView<RoomUsage> table = new TableView<>();

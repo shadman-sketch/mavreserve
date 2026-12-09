@@ -9,7 +9,9 @@ import java.util.*;
  * demo database (build/test-data). Covers sign-in, role checks, room search, the
  * conflict rule (including back-to-back bookings), capacity and lead-time limits,
  * the double-booking block, alternate rooms, approve, deny, cancel, notifications,
- * work orders, reports, and data surviving a restart and a reset.
+ * work orders, reports, and data surviving a restart and a reset. Also covers the booking
+ * policy (pending requests compete; only approved bookings hold a room), rooms that close
+ * after a request is filed, and the 400-character limit on decision notes.
  *
  * Run with ./run-tests.sh (or run-tests.bat). Prints "ok" per check and exits on the first failure.
  */
@@ -87,11 +89,43 @@ public class ServiceTest {
         fails(() -> rs.workOrder(officer, hack.getId()), "cannot do this", "officer cannot open work order");
         fails(() -> rs.workOrder(coord, eid.getId()), "not approved", "no work order for pending request");
 
+        // Booking policy: a pending request does not hold the room. Competing requests are allowed,
+        // both are flagged in the queue, and the coordinator approves one.
+        var guad = rs.search(day, LocalTime.of(10,0), LocalTime.of(12,0), 50).stream()
+            .filter(r -> r.getRoom().getId() == gid).findFirst().get();
+        check(guad.getAvailability() == ReservationService.Availability.REQUESTED && guad.getAvailability().requestable(), "pending overlap shows as Requested and can still be requested: " + guad.getReason());
+        ReservationService.RequestForm f2 = new ReservationService.RequestForm();
+        f2.roomId = gid; f2.eventTitle = "Robotics Demo"; f2.eventType = "Academic"; f2.attendance = 40;
+        f2.start = day.atTime(11,0); f2.end = day.atTime(13,0); f2.layout = "Theater";
+        Reservation rival = rs.submit(officer, f2);
+        check(rival.getStatus() == Reservation.Status.PENDING, "competing request accepted while Eid Dinner is pending");
+        check(rs.listFor(coord).stream().filter(r -> r.getId() == eid.getId() || r.getId() == rival.getId()).allMatch(Reservation::hasConflict), "both competing requests flagged in the queue");
+
+        // Closures: a room that closes after a request is filed cannot be approved or requested.
+        Database.update("INSERT INTO room_closures (room_id, start_date, end_date, reason) VALUES (?,?,?,?)",
+            gid, java.sql.Date.valueOf(day), java.sql.Date.valueOf(day), "Carpet cleaning");
+        fails(() -> rs.approve(coord, eid.getId(), null, ""), "closed then", "approval blocked when the room closed after the request was filed");
+        check(rs.search(day, LocalTime.of(10,0), LocalTime.of(12,0), 50).stream().filter(r -> r.getRoom().getId() == gid).findFirst().get().getAvailability() == ReservationService.Availability.CLOSED, "search shows the closed room as Closed");
+        fails(() -> rs.submit(officer, f), "closed then", "submit into a closed room blocked");
+        Database.update("DELETE FROM room_closures WHERE room_id = ?", gid);
+        Room alt = rs.alternatesFor(rival).get(0);
+        Database.update("INSERT INTO room_closures (room_id, start_date, end_date, reason) VALUES (?,?,?,?)",
+            alt.getId(), java.sql.Date.valueOf(day), java.sql.Date.valueOf(day), "Painting");
+        check(rs.alternatesFor(rival).stream().noneMatch(r -> r.getId() == alt.getId()), "closed room dropped from the alternates (" + alt.getName() + ")");
+        Database.update("DELETE FROM room_closures WHERE room_id = ?", alt.getId());
+        fails(() -> rs.approve(coord, eid.getId(), null, "x".repeat(ReservationService.MAX_NOTE + 1)), "400 characters", "approval note over 400 characters rejected");
+
         rs.approve(coord, eid.getId(), null, "");
         check(notes.recent(officer.getId(), 10).get(0).getMessage().contains("approved for Guadalupe"), "officer notified of approval");
+        fails(() -> rs.approve(coord, rival.getId(), null, ""), "already approved for Eid Dinner", "competing request cannot be approved on top of Eid Dinner");
         Reservation bso = rs.listFor(officer).stream().filter(r -> r.getEventTitle().equals("BSO General Meeting")).findFirst().get();
-        Reservation denied = rs.deny(coord, bso.getId(), "Concho Room is reserved for finals review");
-        check(denied.getStatus() == Reservation.Status.DENIED && denied.getDecisionNote().contains("finals"), "deny stores reason");
+        String longReason = "Concho Room is reserved for finals review. ";
+        String reason400 = longReason + "x".repeat(ReservationService.MAX_NOTE - longReason.length());
+        fails(() -> rs.deny(coord, bso.getId(), reason400 + "x"), "400 characters", "denial reason over 400 characters rejected (nothing saved)");
+        check(rs.get(coord, bso.getId()).getStatus() == Reservation.Status.PENDING, "rejected denial left the request pending");
+        Reservation denied = rs.deny(coord, bso.getId(), reason400);
+        check(denied.getStatus() == Reservation.Status.DENIED && denied.getDecisionNote().length() == 400 && denied.getDecisionNote().contains("finals"), "deny stores a full 400-character reason");
+        check(notes.recent(officer.getId(), 10).get(0).getMessage().endsWith(reason400), "officer notified with the full reason");
         fails(() -> rs.cancel(officer, bso.getId()), "already closed", "cannot cancel a denied request");
         rs.cancel(officer, eid.getId());
         check(rs.get(officer, eid.getId()).getStatus() == Reservation.Status.CANCELLED, "officer cancels approved request");

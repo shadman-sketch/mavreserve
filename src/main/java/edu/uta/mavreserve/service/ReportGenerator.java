@@ -61,7 +61,7 @@ public class ReportGenerator {
         return List.copyOf(byRoom.values());
     }
 
-    /** Average hours from submission to the coordinator's decision. */
+    /** Average hours from submission to the coordinator's decision (approvals and denials). */
     public OptionalDouble avgTurnaroundHours() {
         return Database.query(
             "SELECT created_at, decided_at FROM reservations WHERE decided_at IS NOT NULL",

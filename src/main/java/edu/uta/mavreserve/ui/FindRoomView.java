@@ -106,7 +106,10 @@ final class FindRoomView extends VBox {
         VBox card = Ui.card(header,
             Ui.muted("Capacity " + room.getCapacity() + " \u00b7 " + String.join(", ", room.getEquipment())),
             booked);
-        if (result.getAvailability() == Availability.AVAILABLE) {
+        if (result.getAvailability() == Availability.REQUESTED) {
+            card.getChildren().add(Ui.warn(result.getReason()));
+        }
+        if (result.getAvailability().requestable()) {
             Button request = Ui.button("Request this room", "orange");
             request.setId("request-" + room.getId());
             request.setOnAction(e -> app.show(new RequestFormView(app, room, date, from, to, need)));

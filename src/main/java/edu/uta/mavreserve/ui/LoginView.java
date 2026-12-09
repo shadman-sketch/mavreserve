@@ -36,7 +36,9 @@ final class LoginView extends StackPane {
             }
         });
 
-        Hyperlink reset = new Hyperlink("Reset demo data");
+        // Demo-only control for graders: it reloads the seed data and is not a booking action, so it
+        // sits outside the role checks. A production build would remove it or limit it to admins.
+        Hyperlink reset = new Hyperlink("Reset demo data (demo build only)");
         reset.setId("resetDemo");
         reset.setOnAction(e -> {
             if (Ui.confirm("Reset demo data?",

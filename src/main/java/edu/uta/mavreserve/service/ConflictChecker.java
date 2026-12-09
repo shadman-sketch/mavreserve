@@ -22,11 +22,17 @@ import java.util.stream.Collectors;
  *     existing.start < new.end  AND  existing.end > new.start
  * So back-to-back bookings (one ends at 2:00, the next starts at 2:00) do not overlap.
  * Search, submit, the queue's conflict flag and approval all use this one rule.
+ *
+ * Booking policy: only an APPROVED booking holds a room. A pending request does not hold it;
+ * overlapping pending requests compete, the queue flags them, and the coordinator approves one.
+ * Closures always block. Search, submit, approval and the alternate-room list all apply this.
  */
 public class ConflictChecker {
 
+    /** Bookings shown on a room's day and flagged as competing in the queue. */
     public static final Set<Status> HELD = EnumSet.of(Status.PENDING, Status.APPROVED);
-    public static final Set<Status> APPROVED_ONLY = EnumSet.of(Status.APPROVED);
+    /** Bookings that actually hold a room. Policy: only an approved booking does; pending requests compete. */
+    public static final Set<Status> HOLDS_ROOM = EnumSet.of(Status.APPROVED);
 
     /** Reservations in this room, in the given statuses, that overlap [start, end). */
     public List<Reservation> checkConflict(int roomId, LocalDateTime start, LocalDateTime end,
@@ -57,12 +63,12 @@ public class ConflictChecker {
             .stream().findFirst();
     }
 
-    /** Other active rooms that fit the headcount and are free for the same window. */
+    /** Other active rooms that fit the headcount, are open, and have no approved booking in the window. */
     public List<Room> findAlternates(Reservation r, List<Room> allRooms) {
         return allRooms.stream()
             .filter(room -> room.getId() != r.getRoomId())
             .filter(room -> room.getCapacity() >= r.getAttendance())
-            .filter(room -> checkConflict(room.getId(), r.getStart(), r.getEnd(), HELD, null).isEmpty())
+            .filter(room -> checkConflict(room.getId(), r.getStart(), r.getEnd(), HOLDS_ROOM, null).isEmpty())
             .filter(room -> closure(room.getId(), r.getStart(), r.getEnd()).isEmpty())
             .sorted((a, b) -> Integer.compare(a.getCapacity(), b.getCapacity()))
             .collect(Collectors.toList());
