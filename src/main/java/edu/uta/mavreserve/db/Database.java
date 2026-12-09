@@ -27,7 +27,8 @@ import java.util.stream.Stream;
  * Persistence layer: one embedded Apache Derby database stored in the "data" folder
  * next to where the app is started. Nothing to install: derby.jar is in lib/.
  *
- * The first run creates the 12 tables from schema.sql and loads demo data dated tomorrow.
+ * The first run (or a reset) creates the 12 tables from schema.sql and loads demo data dated the
+ * next day; the dates stay fixed until the next reset.
  */
 public final class Database {
 

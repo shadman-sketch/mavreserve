@@ -30,6 +30,9 @@ final class RequestQueueView extends VBox {
             if (r.hasConflict()) {
                 badges.getChildren().add(Ui.badge("Conflict", "conflict"));
             }
+            if (r.roomClosed()) {
+                badges.getChildren().add(Ui.badge("Room closed", "conflict"));
+            }
             return badges;
         }));
         table.getColumns().add(Ui.nodeColumn("", r -> action(app, r, coordinator)));
@@ -38,7 +41,7 @@ final class RequestQueueView extends VBox {
         Ui.fitRows(table);
 
         getChildren().add(Ui.page(coordinator ? "Request queue" : "All reservations",
-            "Pending requests first. Conflicts are flagged before you open them.",
+            "Pending requests first. Conflicts and closed rooms are flagged before you open them.",
             Ui.card(table)));
     }
 

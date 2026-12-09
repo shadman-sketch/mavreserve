@@ -2,7 +2,7 @@
 
 **INSY 4325-004 · Group 4 · Farhan Munir and Shadman Rahman**
 
-**Online:** [github.com/shadman-sketch/mavreserve](https://github.com/shadman-sketch/mavreserve) · **Submitted version:** [v1.2.0](https://github.com/shadman-sketch/mavreserve/releases/tag/v1.2.0) ([source at v1.2.0](https://github.com/shadman-sketch/mavreserve/tree/v1.2.0))
+**Online:** [github.com/shadman-sketch/mavreserve](https://github.com/shadman-sketch/mavreserve) · **Submitted version:** [v1.2.1](https://github.com/shadman-sketch/mavreserve/releases/tag/v1.2.1) ([source at v1.2.1](https://github.com/shadman-sketch/mavreserve/tree/v1.2.1))
 
 The GitHub link provides the source code and setup instructions. The desktop app runs locally with a compatible JDK and JavaFX setup.
 
@@ -28,6 +28,8 @@ It is written in **Java with JavaFX**, and stores its data in an embedded **Apac
 | ![Master calendar](docs/screenshots/master-calendar.png) | ![Work order](docs/screenshots/work-order.png) |
 | **Reports** | **Officer's reservations and notifications** |
 | ![Reports](docs/screenshots/reports.png) | ![My reservations](docs/screenshots/my-reservations.png) |
+| **Room closed after the request was filed** | |
+| ![Review: room closed](docs/screenshots/review-room-closed.png) | |
 
 ---
 
@@ -114,7 +116,7 @@ All passwords are **`demo1234`**. The sign-in screen starts filled in with the o
 | admin@mavreserve.test | System administrator (S. Rahman) | Reports, all reservations, work orders, calendar |
 | student@mavreserve.test | Student (T. Nguyen) | Master calendar |
 
-The demo bookings are always dated **tomorrow**, so the calendar has something to show whenever you run it.
+The demo bookings are dated the day after the database is created, that is, the day after the first launch or the last reset, and they keep that date afterwards. If that day has passed, click **Reset demo data (demo build only)** on the sign-in screen or run with `--reset` to move them to tomorrow again.
 
 ---
 
@@ -199,7 +201,7 @@ It lives in one method, `ConflictChecker.checkConflict`. Room search, request su
 
 - **Only an approved booking holds a room.** Search shows the room as **Booked**, and submission and approval are refused.
 - **A pending request does not hold the room.** Search shows the room as **Requested** and still lets another officer request it. Competing requests are both flagged in the coordinator's queue, and the coordinator approves one; the other can then only be moved to an alternate room or denied.
-- **A closed room is never booked.** Closures are checked at search, at submission and again at approval, so a room that closes after a request is filed cannot be approved. Closed rooms are never offered as alternates.
+- **A closed room is never booked.** Closures are checked at search, at submission and again at approval, so a room that closes after a request is filed cannot be approved. The queue flags such a request as **Room closed**, and its review screen shows the closure reason with the open alternate rooms already offered, so the coordinator can move it or deny it. Closed rooms are never offered as alternates.
 - **Decision notes** (approval notes and denial reasons) are limited to 400 characters so the notification that quotes them always fits.
 
 ---
@@ -223,10 +225,10 @@ Two automated test programs are in `tests/`. They use their own data folders und
 
 | Test | What it checks | Run it |
 |---|---|---|
-| `tests/ServiceTest.java` | 55 business-rule checks: sign-in and roles, room search, the conflict rule (including back-to-back bookings), capacity and lead-time limits, the double-booking block, the booking policy for competing pending requests, rooms that close after a request is filed, alternate rooms, approve, deny, the 400-character note limit, cancel, notifications, work orders, reports, and data surviving a restart and a reset | `./run-tests.sh` or `run-tests.bat` |
-| `tests/edu/uta/mavreserve/ui/UiTour.java` | Opens the real JavaFX window and clicks through the whole demo (officer request, coordinator conflict resolution, calendar, work order, reports, admin and student views), checking what each screen shows and saving a screenshot of each to `build/ui-tour/` | `./run-tests.sh --ui` or `run-tests.bat --ui` |
+| `tests/ServiceTest.java` | 59 business-rule checks: sign-in and roles, room search, the conflict rule (including back-to-back bookings), capacity and lead-time limits, the double-booking block, the booking policy for competing pending requests, rooms that close after a request is filed (flagged in the queue, with alternates offered), alternate rooms, approve, deny, the 400-character note limit, cancel, notifications, work orders, reports, and data surviving a restart and a reset | `./run-tests.sh` or `run-tests.bat` |
+| `tests/edu/uta/mavreserve/ui/UiTour.java` | Opens the real JavaFX window and clicks through the whole demo (officer request, coordinator conflict resolution, calendar, work order, reports, a room that closes after a request is filed, admin and student views), checking what each screen shows and saving a screenshot of each to `build/ui-tour/` | `./run-tests.sh --ui` or `run-tests.bat --ui` |
 
-The output of the last full run is saved in [`tests/results/test-results.txt`](tests/results/test-results.txt): all 55 checks passed and the walkthrough completed (OpenJDK 21, JavaFX 11.0.11, Linux, virtual display). To record a run on your own machine: `./run-tests.sh --ui 2>&1 | tee my-test-run.txt`.
+The output of the last full run is saved in [`tests/results/test-results.txt`](tests/results/test-results.txt): all 59 checks passed and the walkthrough completed, including approving a request out of a room that closed after it was filed (OpenJDK 21, JavaFX 11.0.11, Linux, virtual display). To record a run on your own machine: `./run-tests.sh --ui 2>&1 | tee my-test-run.txt`.
 
 ---
 

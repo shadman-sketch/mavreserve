@@ -105,9 +105,13 @@ public class ServiceTest {
         Database.update("INSERT INTO room_closures (room_id, start_date, end_date, reason) VALUES (?,?,?,?)",
             gid, java.sql.Date.valueOf(day), java.sql.Date.valueOf(day), "Carpet cleaning");
         fails(() -> rs.approve(coord, eid.getId(), null, ""), "closed then", "approval blocked when the room closed after the request was filed");
+        check(rs.closureFor(eid).map(c -> c.getReason().equals("Carpet cleaning")).orElse(false), "review screen can read the closure reason");
+        check(rs.listFor(coord).stream().filter(r -> r.getId() == eid.getId()).allMatch(Reservation::roomClosed), "queue flags the request as Room closed");
+        check(!rs.alternatesFor(eid).isEmpty(), "coordinator is offered open alternates for a closure-only problem");
         check(rs.search(day, LocalTime.of(10,0), LocalTime.of(12,0), 50).stream().filter(r -> r.getRoom().getId() == gid).findFirst().get().getAvailability() == ReservationService.Availability.CLOSED, "search shows the closed room as Closed");
         fails(() -> rs.submit(officer, f), "closed then", "submit into a closed room blocked");
         Database.update("DELETE FROM room_closures WHERE room_id = ?", gid);
+        check(rs.closureFor(eid).isEmpty() && rs.listFor(coord).stream().noneMatch(Reservation::roomClosed), "flag clears when the closure is lifted");
         Room alt = rs.alternatesFor(rival).get(0);
         Database.update("INSERT INTO room_closures (room_id, start_date, end_date, reason) VALUES (?,?,?,?)",
             alt.getId(), java.sql.Date.valueOf(day), java.sql.Date.valueOf(day), "Painting");

@@ -3,10 +3,12 @@ package edu.uta.mavreserve.ui;
 import edu.uta.mavreserve.Fmt;
 import edu.uta.mavreserve.model.Reservation;
 import edu.uta.mavreserve.model.Room;
+import edu.uta.mavreserve.model.RoomClosure;
 import edu.uta.mavreserve.model.SetupRequest;
 import edu.uta.mavreserve.service.ServiceException;
 
 import java.util.List;
+import java.util.Optional;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
@@ -25,6 +27,9 @@ final class ReviewView extends VBox {
         Reservation r = app.reservations.get(app.user(), reservationId);
         SetupRequest s = app.reservations.setupFor(r.getId()).orElse(null);
         List<Reservation> conflicts = app.reservations.conflictsWith(r);
+        // A closure blocks approval on its own, so it needs the same alternate picker as an overlap.
+        Optional<RoomClosure> closure = r.getStatus() == Reservation.Status.PENDING
+            ? app.reservations.closureFor(r) : Optional.empty();
 
         Hyperlink back = new Hyperlink("\u2190 Request queue");
         back.setOnAction(e -> app.open("Request queue"));
@@ -33,6 +38,9 @@ final class ReviewView extends VBox {
         header.setAlignment(Pos.CENTER_LEFT);
         if (!conflicts.isEmpty()) {
             header.getChildren().add(Ui.badge("Conflict detected", "conflict"));
+        }
+        if (closure.isPresent()) {
+            header.getChildren().add(Ui.badge("Room closed", "conflict"));
         }
         GridPane details = new GridPane();
         details.getStyleClass().add("details");
@@ -56,8 +64,15 @@ final class ReviewView extends VBox {
         ComboBox<Room> room = new ComboBox<>();
         room.setId("alternate");
         VBox conflictCard = null;
-        if (!conflicts.isEmpty()) {
-            conflictCard = Ui.card(Ui.h2("Scheduling conflict"));
+        if (!conflicts.isEmpty() || closure.isPresent()) {
+            conflictCard = Ui.card(Ui.h2(closure.isPresent() && conflicts.isEmpty() ? "Room closed" : "Scheduling conflict"));
+            if (closure.isPresent()) {
+                RoomClosure c = closure.get();
+                String days = c.getStartDate().equals(c.getEndDate()) ? Fmt.day(c.getStartDate())
+                    : Fmt.day(c.getStartDate()) + " \u2013 " + Fmt.day(c.getEndDate());
+                conflictCard.getChildren().add(Ui.warn(r.getRoomName() + " is closed " + days + " ("
+                    + c.getReason() + "). Approve into an alternate room or deny the request."));
+            }
             for (Reservation c : conflicts) {
                 conflictCard.getChildren().add(Ui.warn(r.getRoomName() + " is "
                     + (c.getStatus() == Reservation.Status.APPROVED ? "held " : "also requested ")
@@ -65,8 +80,13 @@ final class ReviewView extends VBox {
                     + " (" + c.ref() + ", " + c.getStatus().label().toLowerCase() + ")."));
             }
             List<Room> alternates = app.reservations.alternatesFor(r);
-            room.getItems().add(null);
+            if (closure.isEmpty()) {
+                room.getItems().add(null);     // "Keep" is only offered when the requested room is open
+            }
             room.getItems().addAll(alternates);
+            if (closure.isPresent() && !alternates.isEmpty()) {
+                room.getSelectionModel().selectFirst();
+            }
             room.setConverter(new StringConverter<Room>() {
                 @Override public String toString(Room x) {
                     return x == null ? "Keep " + r.getRoomName() : x.getName() + " (capacity " + x.getCapacity() + ")";
@@ -74,7 +94,7 @@ final class ReviewView extends VBox {
                 @Override public Room fromString(String text) { return null; }
             });
             room.setMaxWidth(Double.MAX_VALUE);
-            conflictCard.getChildren().add(Ui.field("Approve into another room that is free for the same window", room));
+            conflictCard.getChildren().add(Ui.field("Approve into another room that is free and open for the same window", room));
             if (alternates.isEmpty()) {
                 conflictCard.getChildren().add(Ui.muted("No other room fits " + r.getAttendance()
                     + " people at this time."));

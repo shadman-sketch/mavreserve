@@ -2,6 +2,7 @@ package edu.uta.mavreserve.ui;
 
 import edu.uta.mavreserve.MavReserveApp;
 import edu.uta.mavreserve.db.Database;
+import edu.uta.mavreserve.model.Reservation;
 import java.io.File;
 import java.util.concurrent.*;
 import javafx.application.*;
@@ -91,6 +92,17 @@ public class UiTour extends Application {
             nav("Master calendar"); expect("Palo Duro Lounge", "calendar"); shot("10-calendar");
             nav("Request queue"); click("workOrder-" + eid); expect("Maverick Catering", "work order carries officer's setup"); shot("11-work-order");
             nav("Reports"); expect("Avg. decision turnaround", "reports"); shot("12-reports");
+            // A room that closes after a request is filed: the review screen must still let the coordinator act.
+            Reservation bso = shell.reservations.listFor(shell.user()).stream().filter(r -> r.getEventTitle().equals("BSO General Meeting")).findFirst().get();
+            Database.update("INSERT INTO room_closures (room_id, start_date, end_date, reason) VALUES (?,?,?,?)",
+                bso.getRoomId(), java.sql.Date.valueOf(bso.getStart().toLocalDate()), java.sql.Date.valueOf(bso.getStart().toLocalDate()), "Carpet cleaning");
+            nav("Request queue"); expect("Room closed", "queue flags the closed room"); shot("12b-queue-room-closed");
+            click("review-" + bso.getId()); expect("is closed", "review shows the closure reason");
+            fx(() -> { if (((ComboBox<?>) byId("alternate")).getValue() == null) throw new AssertionError("no alternate preselected"); });
+            System.out.println("ok  alternate picker shown and preselected for a closure-only problem"); shot("12c-review-room-closed");
+            click("approve"); expect("Request queue", "approved into the alternate room");
+            if (shell.reservations.get(shell.user(), bso.getId()).getRoomId() == bso.getRoomId()) throw new AssertionError("still in the closed room");
+            System.out.println("ok  booking moved out of the closed room");
             click("signOut"); login("officer@mavreserve.test"); nav("My reservations"); expect("approved for Guadalupe Room 200", "officer notified"); shot("13-officer-notified");
             click("signOut"); login("admin@mavreserve.test"); shot("14-admin-reports"); nav("All reservations"); shot("15-admin-all");
             click("signOut"); login("student@mavreserve.test"); expect("Master calendar", "student sees calendar"); shot("16-student");

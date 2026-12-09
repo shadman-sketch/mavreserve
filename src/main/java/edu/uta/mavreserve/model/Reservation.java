@@ -34,6 +34,7 @@ public class Reservation {
     private String requesterName;
     private String orgName;
     private boolean hasConflict;
+    private boolean roomClosed;
 
     public String ref() { return String.format("RSV-%d-%04d", createdAt.getYear(), id); }
 
@@ -70,5 +71,8 @@ public class Reservation {
     public String getOrgName() { return orgName; }
     public void setOrgName(String v) { this.orgName = v; }
     public boolean hasConflict() { return hasConflict; }
+    /** True when the requested room is closed for this time (set by ReservationService.listFor). */
+    public boolean roomClosed() { return roomClosed; }
+    public void setRoomClosed(boolean roomClosed) { this.roomClosed = roomClosed; }
     public void setHasConflict(boolean v) { this.hasConflict = v; }
 }

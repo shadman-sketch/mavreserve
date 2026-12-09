@@ -1,5 +1,5 @@
 MavReserve automated test results
-Run: 2026-12-09 04:14 CST with ./run-tests.sh --ui (under xvfb-run, a virtual display)
+Run: 2026-12-09 14:09 CST with ./run-tests.sh --ui (under xvfb-run, a virtual display)
 Environment: openjdk version "21.0.12.1" 2026-08-18; JavaFX 11.0.11 (Ubuntu openjfx package); Apache Derby 10.14.2.0; Linux (Ubuntu 24.04)
 Not covered by this run: JavaFX 21, macOS, Windows (run.bat / run-tests.bat), physical printing.
 
@@ -41,8 +41,12 @@ ok  pending overlap shows as Requested and can still be requested: Also requeste
 ok  competing request accepted while Eid Dinner is pending
 ok  both competing requests flagged in the queue
 ok  approval blocked when the room closed after the request was filed  -> Guadalupe Room 200 is closed then (Carpet cleaning). Pick an alternate room.
+ok  review screen can read the closure reason
+ok  queue flags the request as Room closed
+ok  coordinator is offered open alternates for a closure-only problem
 ok  search shows the closed room as Closed
 ok  submit into a closed room blocked  -> Guadalupe Room 200 is closed then: Carpet cleaning.
+ok  flag clears when the closure is lifted
 ok  closed room dropped from the alternates (San Saba Room)
 ok  approval note over 400 characters rejected  -> Keep the note to 400 characters (it is 401).
 ok  officer notified of approval
@@ -60,7 +64,7 @@ ok  ballroom 10 h booked
 ok  data survives restart
 ok  reset restores demo data
 
-ALL 55 CHECKS PASSED
+ALL 59 CHECKS PASSED
 == Screen walkthrough (screenshots go to build/ui-tour/)
 shot 01-login
 ok  bad password shows error
@@ -90,6 +94,13 @@ ok  work order carries officer's setup
 shot 11-work-order
 ok  reports
 shot 12-reports
+ok  queue flags the closed room
+shot 12b-queue-room-closed
+ok  review shows the closure reason
+ok  alternate picker shown and preselected for a closure-only problem
+shot 12c-review-room-closed
+ok  approved into the alternate room
+ok  booking moved out of the closed room
 ok  officer notified
 shot 13-officer-notified
 shot 14-admin-reports

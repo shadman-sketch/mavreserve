@@ -229,6 +229,7 @@ public class ReservationService {
         }
         for (Reservation r : rows) {
             r.setHasConflict(r.getStatus() == Status.PENDING && !conflictsWith(r).isEmpty());
+            r.setRoomClosed(r.getStatus() == Status.PENDING && closureFor(r).isPresent());
         }
         return rows;
     }
@@ -257,6 +258,11 @@ public class ReservationService {
     /** Other pending or approved bookings that overlap this one in the same room. */
     public List<Reservation> conflictsWith(Reservation r) {
         return conflicts.checkConflict(r.getRoomId(), r.getStart(), r.getEnd(), ConflictChecker.HELD, r.getId());
+    }
+
+    /** The closure, if any, that covers the requested room at the reservation's time. */
+    public Optional<RoomClosure> closureFor(Reservation r) {
+        return conflicts.closure(r.getRoomId(), r.getStart(), r.getEnd());
     }
 
     public List<Room> alternatesFor(Reservation r) {
