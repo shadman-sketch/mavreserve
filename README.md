@@ -6,6 +6,25 @@ MavReserve is a desktop app for booking University Center rooms at UTA. A studen
 
 It is written in **Java with JavaFX**, and stores its data in an embedded **Apache Derby** SQL database (12 tables). The database is included in the project, so there is no database server to install.
 
+### Quick start
+
+1. Install a **JDK 17+** and download the **JavaFX SDK 21** (links in [What you need](#1-what-you-need)).
+2. Download this project: **Code → Download ZIP** at the top of this page, then unzip it.
+3. Run `./run.sh` (macOS/Linux) or `run.bat` (Windows) inside the folder.
+4. Sign in with `officer@mavreserve.test` / `demo1234` ([all demo accounts](#3-demo-accounts)).
+
+### Screenshots
+
+| Find a room (time-aware search) | Request form (event + setup in one place) |
+|---|---|
+| ![Find a room](docs/screenshots/find-room.png) | ![Request form](docs/screenshots/request-form.png) |
+| **Coordinator queue (conflicts flagged)** | **Resolve a conflict (double booking blocked)** |
+| ![Request queue](docs/screenshots/request-queue.png) | ![Resolve a conflict](docs/screenshots/resolve-conflict.png) |
+| **Master calendar (exact times)** | **Printable work order** |
+| ![Master calendar](docs/screenshots/master-calendar.png) | ![Work order](docs/screenshots/work-order.png) |
+| **Reports** | **Officer's reservations and notifications** |
+| ![Reports](docs/screenshots/reports.png) | ![My reservations](docs/screenshots/my-reservations.png) |
+
 ---
 
 ## 1. What you need
@@ -114,6 +133,7 @@ The layers match our architecture diagram: screens call services, services work 
 ```
 MavReserve/
 ├── README.md                     this file
+├── docs/screenshots/             screenshots used in this README
 ├── run.sh / run.bat              build and run (macOS/Linux, Windows)
 ├── pom.xml                       optional Maven build
 ├── lib/derby-10.14.2.0.jar       embedded SQL database (Apache License 2.0)
