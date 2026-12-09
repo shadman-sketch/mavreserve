@@ -1,1 +1,186 @@
-# mavreserve
+# MavReserve
+
+**INSY 4325-004 · Group 4 · Farhan Munir and Shadman Rahman**
+
+MavReserve is a desktop app for booking University Center rooms at UTA. A student organization officer searches for a free room, requests it with the event's setup and AV needs, and a facility coordinator approves or denies it. The system blocks double bookings and turns each approved booking into a printable work order for the setup crew.
+
+It is written in **Java with JavaFX**, and stores its data in an embedded **Apache Derby** SQL database (12 tables). The database is included in the project, so there is no database server to install.
+
+---
+
+## 1. What you need
+
+| Software | Version | Where to get it | Notes |
+|---|---|---|---|
+| Java JDK | 17 or newer (21 recommended) | <https://adoptium.net> | Check with `java -version` and `javac -version` |
+| JavaFX SDK | 21 (any 21.0.x) | <https://gluonhq.com/products/javafx/> | Choose **SDK**, your OS and chip. On an Apple Silicon Mac choose **aarch64**; on an Intel Mac or Windows PC choose **x64** |
+| Apache Derby | 10.14.2.0 | Already included: `lib/derby-10.14.2.0.jar` | Nothing to install |
+
+Unzip the JavaFX SDK somewhere easy, such as your home folder or Downloads. The run scripts look in those places automatically.
+
+No internet connection, account or server is needed to run the app.
+
+---
+
+## 2. Run it
+
+Pick **one** of the four ways below.
+
+### A. macOS or Linux (Terminal)
+
+```bash
+cd path/to/MavReserve
+chmod +x run.sh           # first time only
+./run.sh                  # finds javafx-sdk* in your home, Downloads or Desktop folder
+```
+
+If the JavaFX SDK is somewhere else, give its folder:
+
+```bash
+./run.sh /path/to/javafx-sdk-21.0.5
+```
+
+### B. Windows (Command Prompt)
+
+```bat
+cd path\to\MavReserve
+run.bat
+```
+
+Or give the SDK folder: `run.bat C:\path\to\javafx-sdk-21.0.5`. You can also double-click `run.bat` in File Explorer.
+
+Both scripts compile the code into `build/` and start the app. The first start creates the database and loads the demo data, which takes a few seconds.
+
+### C. Eclipse (without Maven)
+
+1. **File → New → Java Project.** Name it `MavReserve`, untick **Use default location**, and choose the unzipped `MavReserve` folder. Click **Next**.
+2. On the **Source** tab, remove `src` if Eclipse added it, then add the folders **`src/main/java`** and **`src/main/resources`** as source folders.
+3. On the **Libraries** tab:
+   - select **Modulepath → Add External JARs…** and add every `.jar` in `javafx-sdk-21.x.x/lib`;
+   - select **Classpath → Add JARs…** and add `MavReserve/lib/derby-10.14.2.0.jar`.
+4. Click **Finish**.
+5. Open `src/main/java/edu/uta/mavreserve/Main.java`, then **Run → Run Configurations… → Java Application → Main → Arguments**. Under **VM arguments** enter (with your own SDK path):
+
+   ```
+   --module-path "/path/to/javafx-sdk-21.0.5/lib" --add-modules javafx.controls
+   ```
+
+6. Click **Run**.
+
+### D. Maven, IntelliJ IDEA, or Eclipse with Maven
+
+The project includes a `pom.xml`, so Maven downloads JavaFX and Derby itself (internet needed the first time).
+
+- Command line: `mvn javafx:run`
+- IntelliJ IDEA: **File → Open** the `MavReserve` folder, then run `edu.uta.mavreserve.Main`.
+- Eclipse: **File → Import → Maven → Existing Maven Projects**, choose the folder, then right-click `Main.java` → **Run As → Java Application**.
+
+---
+
+## 3. Demo accounts
+
+All passwords are **`demo1234`**. The sign-in screen starts filled in with the officer account.
+
+| Email | Role | What they can do |
+|---|---|---|
+| officer@mavreserve.test | Org officer (Farhan M., Bangladesh Student Organization) | Find a room, request it, see and cancel own reservations, master calendar |
+| acm@mavreserve.test | Org officer (M. Okafor, ACM Student Chapter) | Same as above, for a second organization |
+| coordinator@mavreserve.test | Facility coordinator (J. Alvarez) | Request queue, review and resolve conflicts, approve or deny, work orders, calendar, reports |
+| admin@mavreserve.test | System administrator (S. Rahman) | Reports, all reservations, work orders, calendar |
+| student@mavreserve.test | Student (T. Nguyen) | Master calendar |
+
+The demo bookings are always dated **tomorrow**, so the calendar has something to show whenever you run it.
+
+---
+
+## 4. Demo walkthrough (about 3 minutes)
+
+1. **Sign in** as the officer. **Find a room** opens with tomorrow, 10:00 AM to 12:00 PM, 50 people. The Rio Grande Ballroom shows **Booked** and says which booking it conflicts with. San Saba shows **Too small**.
+2. Change the time to 9:00 PM to 10:00 PM and search again. The ballroom is now available: back-to-back bookings do not conflict.
+3. Search 10:00 AM to 12:00 PM again, click **Request this room** on Guadalupe Room 200, fill in the event and the setup, and **Submit request**. You get a reference number.
+4. **Sign out**, then sign in as the coordinator. In the **Request queue**, Hackathon Kickoff is flagged **Conflict**.
+5. Click **Review**, then **Approve**. The system refuses, because the ballroom is already approved for that time. Choose **Palo Duro Lounge** from the alternates and approve again.
+6. Approve the officer's request, then open the **Master calendar**, the request's **Work order** (it can be printed), and **Reports**.
+7. Sign in as the officer again: **My reservations** shows the approval notification.
+
+To start the demo again from scratch, click **Reset demo data** on the sign-in screen, or start the app with `--reset` (`./run.sh --reset` or `run.bat --reset`).
+
+---
+
+## 5. How the code is organized
+
+The layers match our architecture diagram: screens call services, services work on entities, and entities map to tables.
+
+```
+MavReserve/
+├── README.md                     this file
+├── run.sh / run.bat              build and run (macOS/Linux, Windows)
+├── pom.xml                       optional Maven build
+├── lib/derby-10.14.2.0.jar       embedded SQL database (Apache License 2.0)
+└── src/main/
+    ├── java/edu/uta/mavreserve/
+    │   ├── Main.java             entry point
+    │   ├── MavReserveApp.java    JavaFX application: opens the database and the window
+    │   ├── Fmt.java              date and time formats
+    │   ├── ui/                   UI layer: one class per screen
+    │   │   ├── AppShell.java         top bar, role-based menu, screen switching
+    │   │   ├── LoginView.java        sign in (FR2)
+    │   │   ├── FindRoomView.java     time-aware room search (FR6, FR7)
+    │   │   ├── RequestFormView.java  event + setup request (FR9, FR10, FR14)
+    │   │   ├── MyReservationsView.java   officer's reservations, notifications, cancel (FR12, FR13)
+    │   │   ├── RequestQueueView.java     coordinator queue with conflict flags (FR15)
+    │   │   ├── ReviewView.java       resolve a conflict, approve or deny (FR11, FR16, FR17)
+    │   │   ├── WorkOrderView.java    printable crew sheet (FR18)
+    │   │   ├── MasterCalendarView.java   every room, one day, exact times (FR8)
+    │   │   ├── ReportsView.java      counts, turnaround, utilization chart (FR22)
+    │   │   └── Ui.java               shared styling helpers
+    │   ├── service/              service layer: the business rules
+    │   │   ├── AuthService.java          sign-in, PBKDF2 password hashing, role checks (FR1-FR5)
+    │   │   ├── ConflictChecker.java      the overlap rule, closures, alternate rooms (FR11)
+    │   │   ├── ReservationService.java   search, request, approve, deny, cancel, work orders
+    │   │   ├── NotificationService.java  in-app notifications (FR14)
+    │   │   ├── ReportGenerator.java      reports (FR22)
+    │   │   └── ServiceException.java     a broken rule, shown to the user
+    │   ├── model/                entity layer: the 11 classes from the class diagram
+    │   │   User, Organization, Room, Equipment, RoomClosure, Reservation,
+    │   │   SetupRequest, WorkOrder, Notification, Event, Rsvp
+    │   └── db/Database.java      persistence: Derby connection, schema, demo data
+    └── resources/edu/uta/mavreserve/
+        ├── schema.sql            the 12 tables (SQL DDL)
+        └── mavreserve.css        JavaFX styling
+```
+
+### The conflict rule
+
+Two bookings overlap when each one starts before the other ends:
+
+```
+existing.start_time < new.end_time  AND  existing.end_time > new.start_time
+```
+
+It lives in one method, `ConflictChecker.checkConflict`. Room search, request submission, the queue's conflict flag and approval all use it, so a booking that ends at 2:00 PM and one that starts at 2:00 PM do not conflict. Approval never places a request on top of an approved booking.
+
+---
+
+## 6. The database
+
+- **Engine:** Apache Derby 10.14, embedded. It runs inside the app, so there is no server, user name or password to set up.
+- **Where the data is:** a `data/` folder created next to where the app is started (`data/mavreserve-db/`, plus Derby's log `data/derby.log`).
+- **Schema:** `src/main/resources/edu/uta/mavreserve/schema.sql`. The app runs it once, on the first start, then loads the demo data.
+- **Tables (12):** organizations, users, rooms, equipment, room_equipment, room_closures, reservations, setup_requests, work_orders, notifications, events, rsvps.
+- **Reset:** delete the `data/` folder, click **Reset demo data** on the sign-in screen, or run with `--reset`.
+- Passwords are stored only as salted PBKDF2-SHA256 hashes.
+
+---
+
+## 7. Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `JavaFX SDK not found` | Download the SDK (not jmods) from gluonhq.com and pass its folder: `./run.sh ~/Downloads/javafx-sdk-21.0.5` |
+| `javac: command not found` / `'javac' is not recognized` | Install a JDK (not just a JRE) from adoptium.net, then open a new terminal |
+| `Error: JavaFX runtime components are missing` | The VM arguments are missing. Add `--module-path ".../javafx-sdk-21.x.x/lib" --add-modules javafx.controls` (see 2C) |
+| `class file version 61` / `UnsupportedClassVersionError` | Your Java is older than 17. Install JDK 21 |
+| macOS: `./run.sh: Permission denied` | Run `chmod +x run.sh` once |
+| macOS: the app crashes right away on an M1/M2/M3/M4 Mac | You have the x64 JavaFX SDK. Download the **aarch64** SDK |
+| `Could not open the MavReserve database` | Another copy of MavReserve is already open from the same folder. Close it and try again |
